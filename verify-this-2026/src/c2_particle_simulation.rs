@@ -358,8 +358,8 @@ pub fn compute(mut cur: Vec<(Bag, Ghost<Perm<Bag>>)>, k: u32) {
             })]
             #[invariant(next_shared_perm.len() + produced.len() == cur0@.len())]
             #[invariant(forall<i> 0 <= i && i < next_shared_perm.len() ==> next_shared_perm[i] == next_shared_perm0[i + produced.len()])]
-            #[invariant(forall<i> 0 <= i && i < produced.len() ==> ^produced[i].0.0 == (^cur0)[i] && ^produced[i].0.1 == (^next_private0)[i])]
-            for ((c, p), sh) in { cur }.iter_mut().zip(next_private).zip(next_shared) {
+            #[invariant(forall<i> 0 <= i && i < produced.len() ==> ^produced[i].0.1 == (^next_private0)[i])]
+            for ((c, p), sh) in cur.iter_mut().zip(next_private).zip(next_shared) {
                 proof_assert!(*c == cur0[produced.len() - 1]);
                 proof_assert!(*p == next_private0[produced.len() - 1]);
                 proof_assert!(*sh == next_shared[produced.len() - 1]);
