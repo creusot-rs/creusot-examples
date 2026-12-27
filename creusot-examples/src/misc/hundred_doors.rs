@@ -12,7 +12,7 @@
 //! +   Absence of integer overflows
 //! +   Absence of array access out of bounds
 
-use creusot_std::prelude::{vec, *};
+use creusot_std::prelude::*;
 
 #[requires(true)]
 pub fn f() {

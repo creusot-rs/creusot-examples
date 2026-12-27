@@ -3,7 +3,7 @@
 //! https://verifythis.github.io/onsite/archive/2025/
 
 use creusot_std::logic::Mapping;
-use creusot_std::prelude::{vec, *};
+use creusot_std::prelude::*;
 
 // Version 0: Naive implementation
 
@@ -130,6 +130,14 @@ pub fn mex1(a: &[usize]) -> usize {
 
 // Version 2: Mutated array
 
+// Permutations have the same elements.
+#[logic]
+#[requires(a.permutation_of(b))]
+#[ensures(forall<x> a.contains(x) == b.contains(x))]
+fn permutation_contains<T>(a: Seq<T>, b: Seq<T>) {
+    let _ = a.reindex_of_permutation(b);
+}
+
 #[ensures((^a)@.permutation_of((*a)@))]
 #[ensures(!a@.contains(result))]
 #[ensures(forall<x> x < result ==> a@.contains(x))]
@@ -150,6 +158,7 @@ pub fn mex2(a: &mut [usize]) -> usize {
             }
         }
     }
+    let _ = snapshot! { permutation_contains(a@, *_a) };
     #[invariant(forall<j> 0 <= j && j < produced.len() ==> a@[j]@ == j)]
     for i in 0..n {
         if i != a[i] {
