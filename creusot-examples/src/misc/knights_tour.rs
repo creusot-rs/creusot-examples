@@ -1,7 +1,4 @@
-use creusot_std::{
-    prelude::{vec, *},
-    std::clone::Clone,
-};
+use creusot_std::{prelude::*, std::clone::Clone};
 
 #[derive(Copy, Clone)]
 struct Point {

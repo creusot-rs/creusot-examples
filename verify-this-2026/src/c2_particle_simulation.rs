@@ -14,7 +14,7 @@ use creusot_std::{
         invariant::{AtomicInvariantSC, Protocol, declare_namespace},
         perm::Perm,
     },
-    prelude::{vec, *},
+    prelude::*,
     std::thread::{self, JoinHandleExt},
 };
 use std::thread::ScopedJoinHandle;
@@ -208,7 +208,7 @@ use bag::*;
 #[trusted]
 #[logic(opaque)]
 #[ensures(0usize <= result && result < n)]
-pub fn f_(i: usize, x: i32, n: usize) -> usize {
+pub fn f_(_i: usize, _x: i32, n: usize) -> usize {
     dead
 }
 

@@ -161,6 +161,7 @@ impl Mem {
     #[bitwise_proof]
     fn read_table(&self, p: u32, table: Snapshot<Table>) -> Option<u32> {
         let r = self.read_u32(p);
+        proof_assert!(r == table.0[((p & 1023u32) >> 2u32)@]);
         if r & 1 == 0 {
             return None;
         } else {

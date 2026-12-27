@@ -417,7 +417,7 @@ impl<T> TreeIter<T> {
     #[check(ghost)]
     #[requires(0 <= *i1 && *i1 < *i2 && *i2 < perms.len())]
     #[ensures(^perms == *perms)]
-    #[ensures(perms[*i1].ward() != perms[*i2].ward())]
+    #[ensures(perms[*i1].ward().addr_logic() != perms[*i2].ward().addr_logic())]
     fn disjoint_indices(
         perms: &mut Ghost<Seq<Perm<*const Node<T>>>>,
         i1: Snapshot<Int>,

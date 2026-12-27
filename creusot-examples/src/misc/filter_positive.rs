@@ -24,7 +24,7 @@
 // policy, and its supports in Creusot, this separation comes here for
 // free.
 
-use creusot_std::prelude::{vec, *};
+use creusot_std::prelude::*;
 
 // number of positive elements of `t` between `i` (included) and `j`
 // (excluded)

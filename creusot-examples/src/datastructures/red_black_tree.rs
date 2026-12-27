@@ -32,102 +32,19 @@ impl<K: DeepModel, V> Tree<K, V> {
     fn has_mapping(self, k: K::DeepModelTy, v: V) -> bool {
         match self {
             Tree { node: None } => false,
-            Tree { node: Some(node) } => {
+            Tree { node: Some(n) } => {
                 let Node {
                     left,
                     key,
                     val,
                     right,
                     ..
-                } = *node;
+                } = *n;
                 left.has_mapping(k, v)
                     || right.has_mapping(k, v)
                     || k == key.deep_model() && v == val
             }
         }
-    }
-
-    #[logic]
-    fn model_acc(self, accu: <Self as View>::ViewTy) -> <Self as View>::ViewTy {
-        match self {
-            Tree { node: None } => accu,
-            Tree { node: Some(node) } => {
-                let Node {
-                    left,
-                    key,
-                    val,
-                    right,
-                    ..
-                } = *node;
-                let accu1 = left.model_acc(accu);
-                let accu2 = accu1.set(key.deep_model(), Some(val));
-                right.model_acc(accu2)
-            }
-        }
-    }
-
-    #[logic]
-    #[ensures(self.model_acc(accu).get(k) == accu.get(k) ||
-              exists<v: V> self.model_acc(accu).get(k) == Some(v) && self.has_mapping(k, v))]
-    fn model_acc_has_mapping(self, accu: <Self as View>::ViewTy, k: K::DeepModelTy) {
-        match self {
-            Tree { node: None } => (),
-            Tree { node: Some(node) } => {
-                let Node {
-                    left,
-                    key,
-                    val,
-                    right,
-                    ..
-                } = *node;
-                left.model_acc_has_mapping(accu, k);
-                let accu1 = left.model_acc(accu);
-                let accu2 = accu1.set(key.deep_model(), Some(val));
-                right.model_acc_has_mapping(accu2, k)
-            }
-        }
-    }
-}
-
-impl<K: DeepModel<DeepModelTy: OrdLogic>, V> Tree<K, V> {
-    #[logic]
-    #[requires(self.bst_invariant())]
-    #[ensures(forall<v: V> self.has_mapping(k, v) ==> self.model_acc(accu).get(k) == Some(v))]
-    fn has_mapping_model_acc(self, accu: <Self as View>::ViewTy, k: K::DeepModelTy) {
-        match self {
-            Tree { node: None } => (),
-            Tree { node: Some(node) } => {
-                let Node {
-                    left,
-                    key,
-                    val,
-                    right,
-                    ..
-                } = *node;
-                left.has_mapping_model_acc(accu, k);
-                let accu1 = left.model_acc(accu);
-                let accu2 = accu1.set(key.deep_model(), Some(val));
-                right.has_mapping_model_acc(accu2, k);
-                right.model_acc_has_mapping(accu2, k)
-            }
-        }
-    }
-
-    #[logic]
-    #[requires(self.bst_invariant())]
-    #[ensures(forall<v: V> self.has_mapping(k, v) == (self@.get(k) == Some(v)))]
-    fn has_mapping_model(self, k: K::DeepModelTy) {
-        self.model_acc_has_mapping(Mapping::cst(None), k);
-        self.has_mapping_model_acc(Mapping::cst(None), k)
-    }
-
-    #[logic]
-    #[requires(self.bst_invariant())]
-    #[requires(self.has_mapping(k, v1))]
-    #[requires(self.has_mapping(k, v2))]
-    #[ensures(v1 == v2)]
-    fn has_mapping_inj(self, k: K::DeepModelTy, v1: V, v2: V) {
-        self.has_mapping_model(k)
     }
 }
 
@@ -147,22 +64,132 @@ impl<K: DeepModel, V> Node<K, V> {
     }
 }
 
-impl<K: DeepModel, V> View for Node<K, V> {
-    type ViewTy = Mapping<K::DeepModelTy, Option<V>>;
+/// The model of a tree as a mapping. This is a separate module so that the definition of the
+/// model is hidden from the rest of the proofs, which only use the lemmas `has_mapping_model`
+/// and `has_mapping_set`.
+mod model {
+    use super::*;
 
-    #[logic]
-    fn view(self) -> Self::ViewTy {
-        self.right
-            .model_acc(self.left.view().set(self.key.deep_model(), Some(self.val)))
+    impl<K: DeepModel, V> Tree<K, V> {
+        #[logic]
+        fn model_acc(self, accu: <Self as View>::ViewTy) -> <Self as View>::ViewTy {
+            match self {
+                Tree { node: None } => accu,
+                Tree { node: Some(n) } => {
+                    let Node {
+                        left,
+                        key,
+                        val,
+                        right,
+                        ..
+                    } = *n;
+                    let accu1 = left.model_acc(accu);
+                    let accu2 = accu1.set(key.deep_model(), Some(val));
+                    right.model_acc(accu2)
+                }
+            }
+        }
+
+        #[logic]
+        #[ensures(self.model_acc(accu)[k] == accu[k] ||
+                  exists<v: V> self.model_acc(accu)[k] == Some(v) && self.has_mapping(k, v))]
+        fn model_acc_has_mapping(self, accu: <Self as View>::ViewTy, k: K::DeepModelTy) {
+            match self {
+                Tree { node: None } => (),
+                Tree { node: Some(n) } => {
+                    let Node {
+                        left,
+                        key,
+                        val,
+                        right,
+                        ..
+                    } = *n;
+                    left.model_acc_has_mapping(accu, k);
+                    let accu1 = left.model_acc(accu);
+                    let accu2 = accu1.set(key.deep_model(), Some(val));
+                    right.model_acc_has_mapping(accu2, k)
+                }
+            }
+        }
     }
-}
 
-impl<K: DeepModel, V> View for Tree<K, V> {
-    type ViewTy = Mapping<K::DeepModelTy, Option<V>>;
+    impl<K: DeepModel<DeepModelTy: OrdLogic>, V> Tree<K, V> {
+        #[logic]
+        #[requires(self.bst_invariant())]
+        #[ensures(forall<v: V> self.has_mapping(k, v) ==> self.model_acc(accu)[k] == Some(v))]
+        fn has_mapping_model_acc(self, accu: <Self as View>::ViewTy, k: K::DeepModelTy) {
+            match self {
+                Tree { node: None } => (),
+                Tree { node: Some(n) } => {
+                    let Node {
+                        left,
+                        key,
+                        val,
+                        right,
+                        ..
+                    } = *n;
+                    left.has_mapping_model_acc(accu, k);
+                    let accu1 = left.model_acc(accu);
+                    let accu2 = accu1.set(key.deep_model(), Some(val));
+                    right.has_mapping_model_acc(accu2, k);
+                    right.model_acc_has_mapping(accu2, k)
+                }
+            }
+        }
 
-    #[logic]
-    fn view(self) -> Self::ViewTy {
-        self.model_acc(Mapping::cst(None))
+        #[logic]
+        #[requires(self.bst_invariant())]
+        #[ensures(match self@[k] { Some(v) => self.has_mapping(k, v), None => true })]
+        #[ensures(forall<v: V> self.has_mapping(k, v) == (self@[k] == Some(v)))]
+        pub(super) fn has_mapping_model(self, k: K::DeepModelTy) {
+            self.model_acc_has_mapping(Mapping::cst(None), k);
+            self.has_mapping_model_acc(Mapping::cst(None), k)
+        }
+
+        /// If `other` has the same mappings as `self`, except that `k` is mapped to `o`, then so do
+        /// their models.
+        #[logic]
+        #[requires(self.bst_invariant())]
+        #[requires(other.bst_invariant())]
+        #[requires(forall<k2: K::DeepModelTy, v: V> k2 != k ==>
+                   self.has_mapping(k2, v) == other.has_mapping(k2, v))]
+        #[requires(match o {
+            None => forall<v: V> !other.has_mapping(k, v),
+            Some(v) => other.has_mapping(k, v)
+        })]
+        #[ensures(other@ == self@.set(k, o))]
+        pub(super) fn has_mapping_set(self, other: Self, k: K::DeepModelTy, o: Option<V>) {
+            let _ = Self::has_mapping_model;
+        }
+
+        #[logic]
+        #[requires(self.bst_invariant())]
+        #[requires(self.has_mapping(k, v1))]
+        #[requires(self.has_mapping(k, v2))]
+        #[ensures(v1 == v2)]
+        pub(super) fn has_mapping_inj(self, k: K::DeepModelTy, v1: V, v2: V) {
+            self.has_mapping_model(k)
+        }
+    }
+
+    impl<K: DeepModel, V> View for Node<K, V> {
+        type ViewTy = Mapping<K::DeepModelTy, Option<V>>;
+
+        #[logic]
+        fn view(self) -> Self::ViewTy {
+            self.right
+                .model_acc(self.left.view().set(self.key.deep_model(), Some(self.val)))
+        }
+    }
+
+    impl<K: DeepModel, V> View for Tree<K, V> {
+        type ViewTy = Mapping<K::DeepModelTy, Option<V>>;
+
+        #[logic]
+        #[ensures(self.node == None ==> result == Mapping::cst(None))]
+        fn view(self) -> Self::ViewTy {
+            self.model_acc(Mapping::cst(None))
+        }
     }
 }
 
@@ -222,7 +249,7 @@ impl<K: DeepModel<DeepModelTy: OrdLogic>, V> Tree<K, V> {
 
 /******************  The color invariant, and color patterns ****************/
 
-#[cfg_attr(not(creusot), allow(dead_code))]
+#[cfg(creusot)]
 enum CP {
     CPL(Color),
     CPN(Color, Box<CP>, Box<CP>),
@@ -235,6 +262,7 @@ fn cpn(c: Color, l: CP, r: CP) -> CP {
     CPN(c, Box::new(l), Box::new(r))
 }
 
+#[cfg(creusot)]
 impl CP {
     #[logic]
     fn match_t<K, V>(self, tree: Tree<K, V>) -> bool {
@@ -262,7 +290,7 @@ impl<K, V> Tree<K, V> {
     #[logic]
     fn color(self) -> Color {
         match self.node {
-            Some(node) => node.color,
+            Some(n) => n.color,
             _ => Black,
         }
     }
@@ -299,13 +327,14 @@ impl<K: DeepModel, V> Tree<K, V> {
     fn height(self) -> Int {
         match self {
             Tree { node: None } => 0,
-            Tree { node: Some(node) } => {
-                let Node { left, color, .. } = *node;
-                match color {
-                    Red => left.height(),
-                    Black => left.height() + 1,
-                }
-            }
+            Tree { node: Some(ref n) } => match **n {
+                Node {
+                    left, color: Red, ..
+                } => left.height(),
+                Node {
+                    left, color: Black, ..
+                } => left.height() + 1,
+            },
         }
     }
 
@@ -371,7 +400,7 @@ impl<K: DeepModel, V> Tree<K, V> {
     #[check(terminates)]
     fn is_red(&self) -> bool {
         match self.node {
-            Some(ref b) => matches!(b.color, Red),
+            Some(ref n) if let Node { color: Red, .. } = **n => true,
             _ => false,
         }
     }
@@ -620,6 +649,7 @@ impl<K: DeepModel<DeepModelTy: OrdLogic> + Ord, V> Tree<K, V> {
             }
         }
         let r = node.right.delete_max_rec();
+        proof_assert! { forall<k, v> node.has_mapping(k, v) ==> k < r.0.deep_model() }
         node.balance();
         r
     }
@@ -646,6 +676,7 @@ impl<K: DeepModel<DeepModelTy: OrdLogic> + Ord, V> Tree<K, V> {
             }
         }
         let r = node.left.delete_min_rec();
+        proof_assert! { forall<k, v> node.has_mapping(k, v) ==> r.0.deep_model() < k }
         node.balance();
         r
     }
@@ -723,10 +754,11 @@ impl<K: DeepModel<DeepModelTy: OrdLogic>, V> Invariant for Map<K, V> {
 impl<K: DeepModel<DeepModelTy: OrdLogic>, V> Resolve for Map<K, V> {
     #[logic(open, prophetic)]
     fn resolve(self) -> bool {
-        pearlite! { forall<k: K::DeepModelTy> resolve(self@.get(k)) }
+        pearlite! { forall<k: K::DeepModelTy> resolve(self@[k]) }
     }
 
     #[logic(prophetic)]
+    #[requires(inv(self))]
     #[requires(structural_resolve(self))]
     #[ensures(self.resolve())]
     fn resolve_coherence(self) {
@@ -742,40 +774,44 @@ impl<K: DeepModel<DeepModelTy: OrdLogic> + Ord, V> Map<K, V> {
 
     #[ensures((^self)@ == self@.set(key.deep_model(), Some(val)))]
     pub fn insert(&mut self, key: K, val: V) {
-        snapshot! { Tree::<K, V>::has_mapping_model };
+        snapshot! { Tree::<K, V>::has_mapping_set };
 
         self.0.insert_rec(key, val);
         self.0.node.as_mut().unwrap().color = Black
     }
 
     #[ensures(match result {
-        Some((k, v)) => self@.get(k.deep_model()) == Some(v) &&
-            (forall<k2: K::DeepModelTy> self@.get(k2) == None || k2 <= k.deep_model()) &&
+        Some((k, v)) => self@[k.deep_model()] == Some(v) &&
+            (forall<k2: K::DeepModelTy> self@[k2] == None || k2 <= k.deep_model()) &&
             (^self)@ == self@.set(k.deep_model(), None),
         None => (^self)@ == self@ && self@ == Mapping::cst(None)
     })]
     pub fn delete_max(&mut self) -> Option<(K, V)> {
+        let old_tree = snapshot! { self.0 };
         let node = self.0.node.as_mut()?;
         if !node.left.is_red() {
             node.color = Red;
         }
+        proof_assert! { forall<k, v> old_tree.has_mapping(k, v) == self.0.has_mapping(k, v) }
         let r = self.0.delete_max_rec();
         if self.0.is_red() {
             self.0.node.as_mut().unwrap().color = Black;
         }
         snapshot! { Tree::<K, V>::has_mapping_model };
+        snapshot! { Tree::<K, V>::has_mapping_set };
         Some(r)
     }
 
     #[ensures(match result {
         Some((k, v)) =>
-            self@.get(k.deep_model()) == Some(v) &&
-            (forall<k2: K::DeepModelTy> self@.get(k2) == None || k.deep_model() <= k2) &&
+            self@[k.deep_model()] == Some(v) &&
+            (forall<k2: K::DeepModelTy> self@[k2] == None || k.deep_model() <= k2) &&
             (^self)@ == self@.set(k.deep_model(), None),
         None => (^self)@ == self@ && self@ == Mapping::cst(None)
     })]
     pub fn delete_min(&mut self) -> Option<(K, V)> {
         snapshot! { Tree::<K, V>::has_mapping_model };
+        snapshot! { Tree::<K, V>::has_mapping_set };
         let node = self.0.node.as_mut()?;
         if !node.left.is_red() {
             node.color = Red;
@@ -789,12 +825,13 @@ impl<K: DeepModel<DeepModelTy: OrdLogic> + Ord, V> Map<K, V> {
 
     #[ensures(match result {
         Some((k, v)) =>
-            k.deep_model() == key.deep_model() && self@.get(key.deep_model()) == Some(v),
-        None => self@.get(key.deep_model()) == None
+            k.deep_model() == key.deep_model() && self@[key.deep_model()] == Some(v),
+        None => self@[key.deep_model()] == None
     })]
     #[ensures((^self)@ == self@.set(key.deep_model(), None))]
     pub fn delete(&mut self, key: &K) -> Option<(K, V)> {
         snapshot! { Tree::<K, V>::has_mapping_model };
+        snapshot! { Tree::<K, V>::has_mapping_set };
         let node = self.0.node.as_mut()?;
         if !node.left.is_red() {
             node.color = Red;
@@ -807,8 +844,8 @@ impl<K: DeepModel<DeepModelTy: OrdLogic> + Ord, V> Map<K, V> {
     }
 
     #[ensures(match result {
-        Some(v) => self@.get(key.deep_model()) == Some(*v),
-        None => self@.get(key.deep_model()) == None
+        Some(v) => self@[key.deep_model()] == Some(*v),
+        None => self@[key.deep_model()] == None
     })]
     pub fn get(&self, key: &K) -> Option<&V> {
         snapshot! { Tree::<K, V>::has_mapping_model };
@@ -827,11 +864,12 @@ impl<K: DeepModel<DeepModelTy: OrdLogic> + Ord, V> Map<K, V> {
     }
 
     #[ensures(match result {
-        Some(v) => self@.get(key.deep_model()) == Some(*v) && (^self)@ == self@.set(key.deep_model(), Some(^v)),
-        None => self@.get(key.deep_model()) == None && (^self)@ == self@
+        Some(v) => self@[key.deep_model()] == Some(*v) && (^self)@ == self@.set(key.deep_model(), Some(^v)),
+        None => self@[key.deep_model()] == None && (^self)@ == self@
     })]
     pub fn get_mut(&mut self, key: &K) -> Option<&mut V> {
         snapshot! { Tree::<K, V>::has_mapping_model };
+        snapshot! { Tree::<K, V>::has_mapping_set };
 
         let mut tree = &mut self.0;
         let old_tree = snapshot! { tree };

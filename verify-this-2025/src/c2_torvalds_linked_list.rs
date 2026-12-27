@@ -90,6 +90,8 @@ pub unsafe fn remove_better_verified(
     #[invariant(*mut_perms == _mut_perms[*_i..])]
     #[invariant(*p != toremove ==> *_i < *_x && *p == *_mut_perms[*_i].ward())]
     #[invariant(*p == toremove ==> *_i == *_x)]
+    // `*p != toremove` in the loop condition only compares addresses, not provenance
+    #[invariant(*_i < *_x ==> (*p).addr_logic() != toremove.addr_logic())]
     #[invariant(0 == *_i ==> ^*_head == ^p)]
     #[invariant(0 < *_i
         ==> ^*_head == *(^_mut_perms[0]).ward()
